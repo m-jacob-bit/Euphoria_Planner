@@ -149,3 +149,10 @@ dialog::backdrop { background: rgba(20,28,30,.52); backdrop-filter: blur(3px); }
 
 .settings-grid select { width: 100%; padding: 12px; border: 1px solid #bdc9c8; border-radius: 10px; font: inherit; background: white; color: #1f2f32; }
 .settings-grid input:disabled { opacity: .55; }
+
+
+#everydayExpenses details { margin-top: 1rem; }
+#everydayExpenses .expense-rows { list-style: none; padding: 0; max-width: 42rem; }
+.expense-rows li { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem 0; border-bottom: 1px solid rgba(127,127,127,.25); }
+.expense-rows strong { white-space: nowrap; }
+#everydayExpenses [hidden] { display: none !important; }

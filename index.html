@@ -93,6 +93,23 @@
       <div id="monthlyRent" class="money-lg">EGP —</div>
       <div class="subtle">Reserves the rent applicable at the end of this cycle, so the October payday funds November rent.</div>
     </section>
+    <section class="card" id="everydayExpenses" aria-labelledby="expensesHeading">
+      <div class="section-head wrap">
+        <div><div class="eyebrow">EVERYDAY ACCOUNT</div><h2 id="expensesHeading">Everyday expenses</h2><p class="subtle" id="expensesCycle"></p></div>
+        <div class="actions"><label class="button secondary file-button">Import expenses<input id="expenseImport" type="file" accept=".csv,.json,text/csv,application/json"></label></div>
+      </div>
+      <div class="grid three-grid">
+        <div><div class="card-label">Logged spending this pay cycle</div><div class="money-lg" id="expensesSpent">—</div></div>
+        <div><div class="card-label">Needs review (not counted)</div><div class="money-lg" id="expensesReview">—</div></div>
+        <div><div class="card-label">Everyday CIB balance</div><div class="money-lg" id="expensesBalance">—</div><div class="subtle" id="expensesBalanceAsOf"></div></div>
+      </div>
+      <details id="expensesCategoryDetail" hidden><summary>Spending by category</summary><ul class="expense-rows" id="expensesCategories"></ul></details>
+      <p class="subtle" id="expenseSource">Import the snapshot or a CSV to see your expenses.</p>
+      <p class="subtle">Import a private snapshot or a CSV from Transactions or Balances. Transfers between your own accounts and separate rent, tithe and apartment categories are excluded. This never changes your cheque balance.</p>
+      <p class="subtle" id="expenseImportMessage" role="status"></p>
+      <button class="button secondary" id="clearExpenseData" type="button" hidden>Clear imported expenses</button>
+    </section>
+
     <section class="card strategy-card">
       <div class="section-head">
         <div>
@@ -217,5 +234,7 @@
   </footer>
 
   <script src="app.js"></script>
+  <script src="expenses.js"></script>
 </body>
 </html>
+

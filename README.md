@@ -75,3 +75,7 @@ Salary compounds by 9% every January from January 2027 by default. The salary se
 Rent uses the entered BASE amount (Michael: EGP 12,000, already including November 2026). Rent compounds by 10% each November starting November 2027. November 2027 and 2028 increases are confirmed by Michael; later years are assumptions. Both annual rates and first-increase months are editable. Existing entered salary/rent values are preserved.
 
 Rent is reserved using the rate at the END of the pay cycle: October 27–November 26, 2027 therefore reserves EGP 13,200 for November. This is a monthly budget reservation, not a record that rent was paid.
+
+
+## Everyday expenses
+The Everyday expenses panel imports a private Queen Valley snapshot or CSV exports from the tracker’s Transactions and Balances tabs. Data is sanitized and stored on the device separately from planner settings; the public site never receives it. Reimport updated exports to refresh. The active pay cycle uses the planner’s payday and the Cairo date. The CIB everyday balance is a dated snapshot and is never used as the cheque-account balance. The panel does not claim a live bank or Sheets connection.
