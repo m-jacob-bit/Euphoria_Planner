@@ -1,4 +1,4 @@
-const CACHE = 'queen-valley-v6-first-installment';
+const CACHE = 'queen-valley-v7-local-schedule';
 const ASSETS = ['./','./index.html','./styles.css','./app.js','./expenses.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 const ASSET_URLS = new Set(ASSETS.map(asset => new URL(asset,self.registration.scope).href));
 self.addEventListener('install',event=>{
