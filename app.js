@@ -55,8 +55,8 @@ function buildPayments() {
   const rows = [];
   let y = 2027, m = 1;
   for (let i = 1; i <= 40; i++) {
-    const amount = i === 40 ? 60451 : 60414;
-    const due = localDate(y,m,5);
+    const amount = i === 1 ? 60415 : i === 40 ? 60451 : 60414;
+    const due = localDate(y,m,i === 1 ? 1 : 5);
     rows.push({ id:`inst-${i}`, date:due, amount, kind:'Quarterly installment', cheque:true, order:i });
     m += 3;
     if (m > 12) { m -= 12; y += 1; }
