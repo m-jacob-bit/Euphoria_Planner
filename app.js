@@ -20,7 +20,7 @@ const DEFAULT_STATE = {
   lastUpdated: null
 };
 
-const fmt = new Intl.NumberFormat('en-EG', { maximumFractionDigits: 0 });
+const fmt = new Intl.NumberFormat('en-EG', { maximumFractionDigits: 2 });
 const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' });
 const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -30,6 +30,7 @@ function loadState() {
     const raw = localStorage.getItem(APP_KEY);
     if (!raw) return clone(DEFAULT_STATE);
     const parsed = JSON.parse(raw);
+    delete parsed.paymentSchedule; // retire any previously imported, incorrect cheque listing
     return {
       ...clone(DEFAULT_STATE),
       ...parsed,
@@ -47,7 +48,7 @@ function saveState() {
   localStorage.setItem(APP_KEY, JSON.stringify(state));
 }
 
-function money(n) { return `EGP ${fmt.format(Math.round(Number(n || 0)))}`; }
+function money(n) { return `EGP ${fmt.format(Math.round((Number(n || 0) + Number.EPSILON) * 100) / 100)}`; }
 function isoDate(d) { return d.toISOString().slice(0,10); }
 function localDate(y,m,d) { return new Date(y, m-1, d, 12, 0, 0); }
 
@@ -55,65 +56,20 @@ function buildPayments() {
   const rows = [];
   let y = 2027, m = 1;
   for (let i = 1; i <= 40; i++) {
-    const amount = i === 1 ? 60415 : i === 40 ? 60451 : 60414;
-    const due = localDate(y,m,i === 1 ? 1 : 5);
+    const amount = 60414.91;
+    const due = localDate(y,m,1);
     rows.push({ id:`inst-${i}`, date:due, amount, kind:'Quarterly installment', cheque:true, order:i });
     m += 3;
     if (m > 12) { m -= 12; y += 1; }
   }
   for (let year = 2027; year <= 2031; year++) {
-    rows.push({ id:`garage-${year}`, date:localDate(year,10,5), amount:50000, kind:'Garage payment', cheque:false });
+    rows.push({ id:`garage-${year}`, date:localDate(year,10,5), amount:50000, kind:'Garage payment', cheque:true });
   }
-  rows.push({ id:'maintenance-2030', date:localDate(2030,4,4), amount:268510, kind:'Maintenance deposit', cheque:false });
+  rows.push({ id:'maintenance-2030', date:localDate(2030,4,4), amount:268510, kind:'Maintenance deposit', cheque:true });
   return rows.sort((a,b) => a.date - b.date || a.kind.localeCompare(b.kind));
 }
-const SCHEDULE_SOURCE = 'queen-valley-payment-schedule';
-const KIND_LABELS = {installment: 'Quarterly installment', garage: 'Garage payment', maintenance: 'Maintenance deposit'};
-
-function readSchedule(raw) {
-  if (raw?.type !== SCHEDULE_SOURCE || raw.version !== 1 || !Array.isArray(raw.payments) ||
-      raw.payments.length !== 46 || typeof raw.source !== 'string' || raw.source.length > 120) throw new Error('Invalid schedule');
-  const ids = new Set(), orders = new Set(), calendarIds = new Set();
-  const payments = raw.payments.map(p => {
-    const match = /^(20[0-9]{2})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.exec(p?.date);
-    if (!match || !/^(inst|garage|maintenance|extra)-[0-9]+$/.test(p.id) || typeof p.id !== 'string' ||
-        ids.has(p.id) || !Object.hasOwn(KIND_LABELS,p.kind) || !Number.isSafeInteger(p.amount) || p.amount < 1) throw new Error('Invalid payment');
-    const date = localDate(+match[1],+match[2],+match[3]);
-    if (date.getMonth()+1 !== +match[2] || date.getDate() !== +match[3]) throw new Error('Invalid date');
-    if (p.kind === 'installment') {
-      if (!Number.isInteger(p.order) || p.order < 1 || p.order > 40 || orders.has(p.order) ||
-          !Number.isInteger(p.calendar) || p.calendar < 1 || p.calendar > 40 || calendarIds.has(p.calendar)) throw new Error('Invalid installment');
-      orders.add(p.order); calendarIds.add(p.calendar);
-    }
-    ids.add(p.id);
-    return {id:p.id,date,amount:p.amount,kind:KIND_LABELS[p.kind],cheque:p.kind === 'installment',order:p.order, exportId:p.kind === 'installment' ? 'inst-'+p.calendar : p.id};
-  });
-  if (orders.size !== 40 || payments.filter(p => p.kind === KIND_LABELS.garage).length !== 5 ||
-      payments.filter(p => p.kind === KIND_LABELS.maintenance).length !== 1) throw new Error('Incomplete schedule');
-  return payments.sort((a,b) => a.date - b.date || a.kind.localeCompare(b.kind) || (a.order || 0)-(b.order || 0));
-}
-
-function buildCurrentSchedule() {
-  // Older backups have no imported schedule.
-  if (!state.paymentSchedule) return buildPayments();
-  try { return readSchedule(state.paymentSchedule); } catch { return buildPayments(); }
-}
-let PAYMENTS = buildCurrentSchedule();
-
-async function importSchedule(file) {
-  const message = document.getElementById('scheduleSource');
-  try {
-    if (file.size > 256000) throw new Error('File too large');
-    const schedule = JSON.parse(await file.text());
-    readSchedule(schedule);
-    const saved = {...state,paymentSchedule:schedule,lastUpdated:new Date().toISOString()};
-    localStorage.setItem(APP_KEY,JSON.stringify(saved));
-    state = saved;
-    renderAll();
-  } catch {
-    message.textContent = 'Could not import that schedule. Your current schedule was not replaced.';
-  }
-}
+// The verified physical-cheque schedule is authoritative; old imported sheets must never override it.
+let PAYMENTS = buildPayments();
 
 function isPaid(p) { return Boolean(state.paid[p.id]); }
 function activePayments() { return PAYMENTS.filter(p => !isPaid(p)); }
@@ -123,7 +79,7 @@ function nextBundle() {
   if (!active.length) return null;
   const first = active[0];
   const cutoff = new Date(first.date);
-  cutoff.setDate(cutoff.getDate() + (PAYMENTS.some(p => p.exportId) ? 4 : 1)); // group nearby dues in the imported schedule
+  cutoff.setDate(cutoff.getDate() + 4); // reserve the Oct 1 + Oct 5 and Apr 1 + Apr 4 cheque bundles together
   const items = active.filter(p => p.date <= cutoff);
   return {
     date: first.date,
@@ -319,7 +275,7 @@ function renderPayments() {
     row.className = `payment-row ${paid ? 'paid' : ''} ${!paid && p.date < today ? 'overdue' : ''}`;
     row.innerHTML = `
       <div><strong>${dateFmt.format(p.date)}</strong></div>
-      <div><div class="payment-kind">${p.kind}</div><div class="subtle">${p.cheque ? `Signed cheque #${p.order}` : 'Property obligation'}</div></div>
+      <div><div class="payment-kind">${p.kind}</div><div class="subtle">${p.kind === 'Quarterly installment' ? `Signed cheque · installment ${p.order} of 40` : 'Signed cheque · verify actual clearance'}</div></div>
       <div class="payment-amount">${money(p.amount)}</div>
       <button class="button ${paid ? 'secondary' : 'primary'}" data-payment-id="${p.id}">${paid ? 'Undo paid' : 'Mark paid'}</button>`;
     list.appendChild(row);
@@ -434,6 +390,7 @@ async function importData(file) {
     const text = await file.text();
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== 'object' || !parsed.settings) throw new Error('Invalid backup');
+    delete parsed.paymentSchedule; // an old backup must not restore superseded cheque dates
     state = { ...clone(DEFAULT_STATE), ...parsed, settings: { ...clone(DEFAULT_STATE.settings), ...(parsed.settings || {}) }, paid: parsed.paid || {} };
     saveState();
     renderAll();
@@ -444,10 +401,8 @@ async function importData(file) {
 }
 
 function renderAll() {
-  PAYMENTS = buildCurrentSchedule();
-  document.getElementById('scheduleSource').textContent = PAYMENTS.some(p => p.exportId)
-    ? 'Imported schedule: ' + state.paymentSchedule.source
-    : 'Original schedule. Import the latest cheque schedule to replace it on this device.';
+  PAYMENTS = buildPayments();
+  document.getElementById('scheduleSource').textContent = 'Verified physical-cheque schedule: 40 quarterly installments on the 1st, garage on October 5, maintenance provisionally April 4, 2030 (confirm the physical cheque date).';
   updateHero();
   updateMetrics();
   renderMonthlyTable();
@@ -471,11 +426,6 @@ document.getElementById('chequeBalance').addEventListener('keydown', e => { if (
 document.getElementById('exportCalendarBtn').addEventListener('click', exportCalendar);
 document.getElementById('exportDataBtn').addEventListener('click', exportData);
 document.getElementById('importDataInput').addEventListener('change', e => { if (e.target.files?.[0]) importData(e.target.files[0]); e.target.value=''; });
-
-document.getElementById('scheduleInput').addEventListener('change', e => {
-  if (e.target.files?.[0]) importSchedule(e.target.files[0]);
-  e.target.value = '';
-});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
