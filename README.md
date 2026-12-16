@@ -4,17 +4,16 @@ A private, static PWA for the Euphoria Queen Valley payment plan. It is designed
 
 ## What it does
 
-- Seeds the exact quarterly installment schedule from 5 Jan 2027 through 5 Oct 2036.
-- Uses EGP 60,414 for installments 1–39 and EGP 60,451 for installment 40.
-- Includes EGP 50,000 garage payments each October from 2027–2031.
-- Includes the EGP 268,510 maintenance deposit due 4 Apr 2030.
+- Verified physical-cheque dates: EGP 60,414.91 on 1 January, 1 April, 1 July and 1 October every year from 2027 through 2036 (40 installments; EGP 2,416,596.40 total). The original sales schedule's first-of-quarter 5th dates and inaccurate rounded amounts are superseded.
+- Garage: EGP 50,000 on 5 October every year, 2027–2031. October cheque bundle is EGP 110,414.91.
+- Maintenance EGP 268,510 tentatively shown for 4 April 2030, pending physical-cheque date confirmation. Combined April 2030 obligations total EGP 328,924.91.
 - Tracks the available balance of the CIB account from which signed cheques will clear.
 - Shows the next payment bundle, recommended protected amount, shortfall and days remaining.
 - Salary, rent and emergency saving start blank/zero for privacy; enter them in Settings. The configured salary raise defaults to 9% annually from January 2027.
 - Monthly Tithe starts at EGP 8,000 and is entered manually in Settings (including zero). It never changes automatically with salary.
 - Dashboard safe-to-spend and every monthly forecast row deduct tithe separately from other savings.
 - Uses the phased apartment-saving plan discussed with Michael.
-- Lets payments be marked paid after they actually clear.
+- Lets payments be marked paid after they actually clear. Obsolete JSON schedule imports are disabled, including when an old data backup is restored.
 - Stores data in browser localStorage only.
 - Exports a JSON backup.
 - Exports an Apple Calendar `.ics` file with monthly saving reminders and 10-day / 3-day / 1-day payment alerts.
@@ -79,3 +78,10 @@ Rent is reserved using the rate at the END of the pay cycle: October 27–Novemb
 
 ## Everyday expenses
 The Everyday expenses panel imports a private Queen Valley snapshot or CSV exports from the tracker’s Transactions and Balances tabs. Data is sanitized and stored on the device separately from planner settings; the public site never receives it. Reimport updated exports to refresh. The active pay cycle uses the planner’s payday and the Cairo date. The CIB everyday balance is a dated snapshot and is never used as the cheque-account balance. The panel does not claim a live bank or Sheets connection.
+
+## 17 December 2026 verified cheque correction
+- Installment dates are the first day of January, April, July and October, all years 2027–2036.
+- All 40 installments are exactly EGP 60,414.91 each, including the final one.
+- The five EGP 50,000 garage cheques are on October 5, 2027–2031. Maintenance is provisionally April 4, 2030 (verify physical cheque).
+- Old mistaken imported schedules no longer override these dates. Existing paid status, bank balance and settings are left intact.
+- Previously exported/imported Apple Calendar events with installment dates on the fifth must be removed from the calendar to avoid incorrect duplicate alerts. Export a fresh calendar and verify January 1, 2027.
