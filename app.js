@@ -433,7 +433,7 @@ document.getElementById('exportDataBtn').addEventListener('click', exportData);
 document.getElementById('importDataInput').addEventListener('change', e => { if (e.target.files?.[0]) importData(e.target.files[0]); e.target.value=''; });
 
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(() => {}));
 }
 
 renderAll();
