@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Queen Valley" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=12" />
   <title>Queen Valley Planner</title>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -55,7 +55,7 @@
       <article class="card status-card">
         <div class="card-label">Cheque-clearing CIB account</div>
         <div id="chequeBalance" class="money-xl">—</div>
-        <div id="chequeBalanceSource" class="subtle">Connect Google to read the latest recorded balance.</div>
+        <div id="chequeBalanceSource" class="subtle">Connect Google below to read the latest recorded balance.</div>
         <div id="fundingStatus" class="status-pill neutral">Not verified</div>
         <div id="fundingMessage" class="status-copy"></div>
       </article>
@@ -208,12 +208,12 @@
   </dialog>
 
   <footer>
-    <p>Private by design: this app stores plan data in this browser only. It does not connect to CIB and never asks for bank credentials.</p>
+    <p>Version 12 · Private by design: this app stores plan data in this browser only. It does not connect to CIB and never asks for bank credentials.</p>
   </footer>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=12"></script>
   
-  <script src="live-tracker.js"></script>
+  <script src="live-tracker.js?v=12"></script>
 </body>
 </html>
 
