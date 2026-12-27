@@ -7,7 +7,7 @@ const SCOPE='https://www.googleapis.com/auth/spreadsheets.readonly';
 const KEY='queenValleyPlanner.liveSettings.v1';
 // Public application identifier, not a credential/secret. No spreadsheet ID is shipped.
 const DEFAULT_CLIENT_ID='44303339651-95ao48vpha56vb0qerd5c79o02stssl5.apps.googleusercontent.com';
-const RANGES=["'Pay cycle'!A1:B35","Summary!A17:B39","Balances!A1:D15","'Card statements'!A1:H100","'Balance review'!A3:J50","Transactions!A1:L101","Transactions!Q1:S101"];
+const RANGES=["'Pay cycle'!A1:B35","Summary!A17:B39","Balances!A1:D15","'Card statements'!A1:H100","'Balance review'!A3:J50","Transactions!A1:L","Transactions!Q1:S"];
 const val=(s)=>String(s??'').trim();
 const normalized=s=>val(s).toLowerCase();
 function amount(s){const n=val(s).replace(/,/g,'');return /^-?\d+(?:\.\d+)?$/.test(n)&&Number.isFinite(Number(n))?Number(n):null;}
@@ -52,33 +52,33 @@ function render(d){latest=d;dataBox.hidden=false;
   $('liveCycleStart').textContent='Actual cycle starts: '+d.start+' • '+d.salaryStatus;
   $('liveSpend').textContent=money(d.net);$('livePending').textContent=money(d.pending);
   $('liveCalendarSpend').textContent=money(d.monthNet);
-  $('liveSalary').textContent=money(d.salary);
   $('liveFlags').textContent=d.flags===null?'Unknown':String(d.flags);
   $('liveReviewCount').textContent=d.reviewCount===null?'Unknown':String(d.reviewCount);
   $('liveTimestamp').textContent='Fetched '+time(d.syncedAt)+'. Balances below are the latest recorded observations, not direct bank feeds.';
   rows('liveCategories',d.categories.filter(x=>x[1]!==0).sort((a,b)=>b[1]-a[1]).map(([n,a])=>makeRow(n,'',money(a))));
-  rows('liveCash',d.accountRows.filter(x=>!x.credit).map(x=>makeRow(x.name==='CIB'?'CIB Everyday':x.name,x.asOf?x.asOf+' • '+x.source:x.source||'Not verified',money(x.balance))));
+  rows('liveCash',d.accountRows.filter(x=>!x.credit&&!/^(cib queen valley|cib salary)$/i.test(x.name)).map(x=>makeRow(x.name==='CIB'?'CIB Everyday':x.name,x.asOf?x.asOf+' • '+x.source:x.source||'Not verified',money(x.balance))));
   rows('liveCredit',d.accountRows.filter(x=>x.credit).map(x=>makeRow(x.name,'Available credit only • '+(x.asOf||'No observation date'),money(x.balance))));
   rows('liveStatements',d.statements.map(x=>makeRow(x.bank+' '+x.ending+' • '+x.month,'Due '+(x.deadline||'unknown')+' | Minimum '+money(x.minimum)+' | '+(x.status||'Status not confirmed'),money(x.due))));
   rows('liveGaps',d.gaps.map(x=>makeRow(x.account+' • '+x.date,x.explanation||'Unexplained movement',money(x.gap))));
   if(!d.gaps.length)$('liveGaps').append(makeRow('No gaps in recent rows','',''));
   renderTransactions();
+  window.dispatchEvent(new CustomEvent('tracker-data',{detail:d}));
 }
 function renderTransactions(){if(!latest)return;const q=normalized($('liveSearch').value);const rs=latest.recent.filter(x=>!q||[x.date,x.merchant,x.category,x.account,x.type,x.status].some(v=>normalized(v).includes(q)));
   rows('liveTransactions',rs.slice(0,100).map(x=>makeRow(x.merchant||x.type,x.date+' • '+[x.account||x.bank,x.category,x.status,x.fee?('Fee '+money(x.fee)):''].filter(Boolean).join(' • '),(x.direction==='Out'?'-':x.direction==='In'?'+':'')+x.currency+' '+new Intl.NumberFormat('en-EG',{minimumFractionDigits:2,maximumFractionDigits:2}).format(x.amount))));
   if(!rs.length)$('liveTransactions').append(makeRow('No matching transactions','',''));
 }
-function clearLive(){token='';expiration=0;latest=null;dataBox.hidden=true;['liveCycleStart','liveSpend','livePending','liveCalendarSpend','liveSalary','liveFlags','liveReviewCount','liveTimestamp'].forEach(id=>$(id).textContent='');$('liveSearch').value='';['liveCategories','liveCash','liveCredit','liveStatements','liveGaps','liveTransactions'].forEach(id=>$(id).replaceChildren());buttons();}
-async function fetchLive(){if(busy||!token)return;if(Date.now()>=expiration){token='';buttons();setStatus('Google session expired. Reconnect to refresh. Any visible figures are from the last fetch.');return;}
+function clearLive(){token='';expiration=0;latest=null;dataBox.hidden=true;['liveCycleStart','liveSpend','livePending','liveCalendarSpend','liveFlags','liveReviewCount','liveTimestamp'].forEach(id=>$(id).textContent='');$('liveSearch').value='';['liveCategories','liveCash','liveCredit','liveStatements','liveGaps','liveTransactions'].forEach(id=>$(id).replaceChildren());buttons();window.dispatchEvent(new CustomEvent('tracker-data',{detail:null}));}
+async function fetchLive(){if(busy||!token)return;if(Date.now()>=expiration){clearLive();setStatus('Google session expired. Reconnect to refresh.');return;}
   busy=true;buttons();setStatus('Refreshing private tracker…');
   try{
     const url=new URL('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(config.sheetId)+'/values:batchGet');RANGES.forEach(r=>url.searchParams.append('ranges',r));url.searchParams.set('valueRenderOption','FORMATTED_VALUE');
     const res=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
-    if(res.status===401){token='';expiration=0;throw Error('Google session expired. Reconnect to refresh.');}
+    if(res.status===401){clearLive();throw Error('Google session expired. Reconnect to refresh.');}
     if(res.status===403)throw Error('Google denied access. Check authorization, the Sheets API and spreadsheet permissions.');
     if(!res.ok)throw Error('Could not read the tracker (HTTP '+res.status+'). Check the spreadsheet URL and try again.');
     const payload=await res.json();render(parseSnapshot(payload.valueRanges));setStatus('Connected • read-only. No changes made to your tracker.');
-  }catch(e){setStatus((e.message||'Refresh failed.')+(latest?' Last successful data remains displayed; it is not current.':''));}
+  }catch(e){if(latest)clearLive();setStatus((e.message||'Refresh failed.')+' Live figures are hidden until refreshed.');}
   finally{busy=false;buttons();}
 }
 connect.addEventListener('click',()=>{
