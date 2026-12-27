@@ -100,13 +100,13 @@
         <div class="actions"><button type="button" class="button primary" id="liveConnect">Connect Google</button><button type="button" class="button secondary" id="liveRefresh" disabled>Refresh</button><button type="button" class="button secondary" id="liveDisconnect" disabled>Disconnect</button></div>
       </div>
       <details id="liveConfig"><summary>Connection settings</summary>
-        <p class="subtle">Set up once on this device. Google grants read-only Sheets permission; we request only the selected tracker ranges. The connection does not access your bank. No access token or live financial record is saved to the app's storage.</p>
+        <p class="subtle">Paste your tracker URL once on this device; the app’s public client ID is preconfigured. Google grants read-only Sheets permission; we request only the selected tracker ranges. The connection does not access your bank. No access token or live financial record is saved to the app's storage. <a href="privacy.html">Privacy policy</a>.</p>
         <label class="field-label" for="liveClientId">Google OAuth web client ID</label>
         <input id="liveClientId" type="text" autocomplete="off" spellcheck="false" placeholder="Client ID ending .apps.googleusercontent.com" style="width:100%">
         <label class="field-label" for="liveSheetId">Private tracker URL or spreadsheet ID</label>
         <input id="liveSheetId" type="text" autocomplete="off" spellcheck="false" placeholder="Google Sheet URL" style="width:100%">
       </details>
-      <p id="liveStatus" role="status" class="subtle">Connect Google to load your tracker. Your planner and manual import still work offline.</p>
+      <p id="liveStatus" role="status" class="subtle">Connect Google to load your tracker. Your planner and manual import still work offline. <a href="privacy.html">Privacy policy</a>.</p>
       <div id="liveData" hidden>
         <p id="liveCycleStart" class="subtle"></p>
         <div class="grid three-grid">
