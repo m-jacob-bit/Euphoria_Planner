@@ -20,7 +20,7 @@
       <h1>Apartment Money Planner</h1>
       <p class="subtle">Keep the signed-cheque account funded, without making life miserable.</p>
     </div>
-    <button id="settingsBtn" class="button secondary">Settings</button>
+    <a class="button secondary" href="#liveTracker">Connection</a>
   </header>
 
   <main class="shell">
@@ -28,7 +28,7 @@
       <div class="eyebrow">CURRENT PAY CYCLE · PAYDAY EDITION</div>
       <h2 id="payCycle"></h2>
       <p id="nextPayday" class="subtle"></p>
-      <p class="subtle">Before January 2027: reserve EGP 23,334 from October salary, EGP 23,333 from November and EGP 23,333 from December — EGP 70,000 total. These are planned contributions; check the actual cheque-account balance above.</p>
+      <p class="subtle">Current cycle and actual salary come directly from the tracker. Future plans are estimates.</p>
     </section>
 
     <section id="criticalBanner" class="banner hidden" aria-live="polite"></section>
@@ -54,46 +54,32 @@
 
       <article class="card status-card">
         <div class="card-label">Cheque-clearing CIB account</div>
-        <label class="field-label" for="chequeBalance">Available balance now</label>
-        <div class="currency-input">
-          <span>EGP</span>
-          <input id="chequeBalance" type="number" inputmode="decimal" min="0" step="0.01" />
-        </div>
-        <div id="fundingStatus" class="status-pill neutral">Enter your balance</div>
+        <div id="chequeBalance" class="money-xl">—</div>
+        <div id="chequeBalanceSource" class="subtle">Connect Google to read the latest recorded balance.</div>
+        <div id="fundingStatus" class="status-pill neutral">Not verified</div>
         <div id="fundingMessage" class="status-copy"></div>
-        <button id="markFundedBtn" class="button primary full">Update balance</button>
       </article>
     </section>
 
     <section class="grid three-grid">
       <article class="card metric-card">
-        <div class="card-label">Save from this payday</div>
+        <div class="card-label">Planned apartment saving</div>
         <div id="monthlySave" class="money-lg">EGP —</div>
         <div id="monthlySaveNote" class="subtle"></div>
       </article>
       <article class="card metric-card">
-        <div class="card-label">Safe to spend after plan</div>
+        <div class="card-label">Planned discretionary budget</div>
         <div id="lifeMoney" class="money-lg">EGP —</div>
-        <div class="subtle">After rent, apartment saving, emergency saving and tithe.</div>
+        <div class="subtle">Forecast only, before actual spending. Not an available bank balance.</div>
       </article>
       <article class="card metric-card">
-        <div class="card-label">Salary used</div>
+        <div class="card-label">Actual cycle salary</div>
         <div id="salaryUsed" class="money-lg">EGP —</div>
         <div id="salaryNote" class="subtle"></div>
       </article>
     </section>
 
-    <section class="card metric-card">
-      <div class="card-label">Monthly Tithe</div>
-      <div id="monthlyTithe" class="money-lg">EGP —</div>
-      <div id="titheNote" class="subtle"></div>
-    </section>
-
-    <section class="card metric-card">
-      <div class="card-label">Rent reserved this pay cycle</div>
-      <div id="monthlyRent" class="money-lg">EGP —</div>
-      <div class="subtle">Reserves the rent applicable at the end of this cycle, so the October payday funds November rent.</div>
-    </section>
+    <span id="everydayExpenses"></span>
     <section class="card" id="liveTracker" aria-labelledby="liveHeading">
       <div class="section-head wrap">
         <div><div class="eyebrow">PRIVATE GOOGLE SHEETS CONNECTION</div><h2 id="liveHeading">Live finance dashboard</h2></div>
@@ -106,19 +92,19 @@
         <label class="field-label" for="liveSheetId">Private tracker URL or spreadsheet ID</label>
         <input id="liveSheetId" type="text" autocomplete="off" spellcheck="false" placeholder="Google Sheet URL" style="width:100%">
       </details>
-      <p id="liveStatus" role="status" class="subtle">Connect Google to load your tracker. Your planner and manual import still work offline. <a href="privacy.html">Privacy policy</a>.</p>
+      <p id="liveStatus" role="status" class="subtle">Connect Google to load your tracker. The signed-cheque schedule remains available offline. Live figures require a connection. <a href="privacy.html">Privacy policy</a>.</p>
       <div id="liveData" hidden>
         <p id="liveCycleStart" class="subtle"></p>
         <div class="grid three-grid">
           <div><div class="card-label">Actual spending this pay cycle</div><div id="liveSpend" class="money-lg">—</div></div>
           <div><div class="card-label">Pending classification</div><div id="livePending" class="money-lg">—</div></div>
           <div><div class="card-label">Calendar-month net spending</div><div id="liveCalendarSpend" class="money-lg">—</div></div>
-          <div><div class="card-label">Cycle salary</div><div id="liveSalary" class="money-lg">—</div></div>
+          
           <div><div class="card-label">Balance gaps</div><div id="liveFlags" class="money-lg">—</div></div>
           <div><div class="card-label">Rows awaiting review</div><div id="liveReviewCount" class="money-lg">—</div></div>
         </div>
         <p class="subtle" id="liveTimestamp"></p>
-        <details open><summary>Cash accounts · recorded balances</summary><ul class="expense-rows" id="liveCash"></ul><p class="subtle">A recorded salary/savings balance is not a new bank verification; update the cheque funding field only after confirming the actual available balance.</p></details>
+        <details open><summary>Cash accounts · recorded balances</summary><ul class="expense-rows" id="liveCash"></ul><p class="subtle">The Queen Valley account is shown once, in the cheque funding card. All balances are latest tracker observations, not a direct view into the bank.</p></details>
         <details open><summary>Current pay-cycle spending by category</summary><ul class="expense-rows" id="liveCategories"></ul></details>
         <details><summary>Credit cards · available credit (not cash)</summary><ul class="expense-rows" id="liveCredit"></ul></details>
         <details><summary>Card statement amounts and due dates</summary><ul class="expense-rows" id="liveStatements"></ul><p class="subtle">Statement amount is not necessarily outstanding now; consult recorded settlement status.</p></details>
@@ -128,43 +114,11 @@
       </div>
     </section>
 
-    <section class="card" id="everydayExpenses" aria-labelledby="expensesHeading">
-      <div class="section-head wrap">
-        <div><div class="eyebrow">OFFLINE SNAPSHOT</div><h2 id="expensesHeading">Imported expenses</h2><p class="subtle" id="expensesCycle"></p></div>
-        <div class="actions"><label class="button secondary file-button">Import expenses<input id="expenseImport" type="file" accept=".csv,.json,text/csv,application/json"></label></div>
-      </div>
-      <div class="grid three-grid">
-        <div><div class="card-label">Logged spending this pay cycle</div><div class="money-lg" id="expensesSpent">—</div></div>
-        <div><div class="card-label">Needs review (not counted)</div><div class="money-lg" id="expensesReview">—</div></div>
-        <div><div class="card-label">Everyday CIB balance</div><div class="money-lg" id="expensesBalance">—</div><div class="subtle" id="expensesBalanceAsOf"></div></div>
-      </div>
-      <details id="expensesCategoryDetail" hidden><summary>Spending by category</summary><ul class="expense-rows" id="expensesCategories"></ul></details>
-      <p class="subtle" id="expenseSource">Import the snapshot or a CSV to see your expenses.</p>
-      <p class="subtle">Import a private snapshot or a CSV from Transactions or Balances. Transfers between your own accounts and separate rent, tithe and apartment categories are excluded. This never changes your cheque balance.</p>
-      <p class="subtle" id="expenseImportMessage" role="status"></p>
-      <button class="button secondary" id="clearExpenseData" type="button" hidden>Clear imported expenses</button>
-    </section>
-
-    <section class="card strategy-card">
-      <div class="section-head">
-        <div>
-          <div class="eyebrow">RECOMMENDED BANK SETUP</div>
-          <h2>Make the cheque account boring.</h2>
-        </div>
-      </div>
-      <div class="strategy-steps">
-        <div class="step"><span>1</span><div><strong>Existing CIB account = cheque-clearing account.</strong><br><small>Do not use its debit card for normal life once the second account is ready.</small></div></div>
-        <div class="step"><span>2</span><div><strong>Second CIB account = spending account.</strong><br><small>Food, petrol, subscriptions, shopping and everyday card spending happen there.</small></div></div>
-        <div class="step"><span>3</span><div><strong>Apartment money stays in the cheque account.</strong><br><small>No “remember to transfer it back” problem. Once money is reserved, treat it as already spent.</small></div></div>
-      </div>
-      <div class="warning-box"><strong>Rule:</strong> Until a cheque actually clears, the protected amount is not spendable—even if CIB shows it as “available.”</div>
-    </section>
-
     <section class="card">
       <div class="section-head wrap">
         <div>
           <div class="eyebrow">12-MONTH VIEW</div>
-          <h2>Payday cash-flow calendar</h2>
+          <h2>Payday cash-flow forecast</h2><p class="subtle">Future obligations are projections, not actual expenses. Actual salary and latest recorded rent provide the starting point.</p>
         </div>
         <div class="actions">
           <button id="exportCalendarBtn" class="button secondary">Export Apple Calendar</button>
@@ -172,7 +126,7 @@
           <label class="button secondary file-button">Restore backup<input id="importDataInput" type="file" accept="application/json" /></label>
         </div>
       </div>
-      <div class="table-wrap">
+      <details><summary>12-month forecast & planning assumptions</summary><p class="subtle" id="forecastSource"></p><button id="settingsBtn" class="button secondary" type="button">Edit future assumptions</button><div class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -188,7 +142,7 @@
           </thead>
           <tbody id="monthlyTableBody"></tbody>
         </table>
-      </div>
+      </div></details>
     </section>
 
     <section class="card">
@@ -197,7 +151,7 @@
           <div class="eyebrow">SIGNED CHEQUES & OTHER PROPERTY DUES</div>
           <h2>Payment schedule</h2>
         </div>
-        <div class="subtle">Mark an item paid only after it has actually cleared.</div>
+        <div class="subtle">Explicit, uniquely matched cheque debits from the tracker are recognized automatically. Confirm other payments only after checking the bank.</div>
       </div>
       <div class="subtle" id="scheduleSource" aria-live="polite"></div>
       <div id="paymentList" class="payment-list"></div>
@@ -209,23 +163,17 @@
       <div class="section-head">
         <div>
           <div class="eyebrow">PLAN SETTINGS</div>
-          <h2>Assumptions</h2>
+          <h2>Future assumptions only</h2>
         </div>
         <button value="cancel" class="icon-button" aria-label="Close">×</button>
       </div>
 
       <div class="settings-grid">
-        <label>Current monthly salary
-          <input id="salaryInput" type="number" min="0" step="100" />
-        </label>
         <label>First annual salary raise
           <input id="raiseDateInput" type="month" />
         </label>
         <label>Annual salary raise %
           <input id="raisePctInput" type="number" min="0" step="0.1" />
-        </label>
-        <label>Base monthly rent
-          <input id="rentInput" type="number" min="0" step="100" />
         </label>
         <label>First annual rent increase
           <input id="rentRaiseDateInput" type="month" />
@@ -233,7 +181,7 @@
         <label>Annual rent increase %
           <input id="rentRaisePctInput" type="number" min="0" step="0.1" />
         </label>
-        <label>Monthly Tithe (EGP)
+        <label>Planned monthly tithe (EGP)
           <input id="titheAmountInput" type="number" min="0" step="0.01" />
         </label>
         <label>Emergency saving / month
@@ -245,18 +193,12 @@
         <label>Safety buffer above next cheque
           <input id="bufferInput" type="number" min="0" step="100" />
         </label>
-        <label>Salary payday / saving reminder day
+        <label>Future payday / saving reminder day
           <input id="paydayInput" type="number" min="1" max="31" step="1" />
         </label>
       </div>
 
-      <div class="note-box">
-        Tithe is a manually entered monthly budget amount, starting at EGP 8,000. It stays at your chosen amount until you change it, regardless of salary.
-      </div>
-      <div class="note-box">
-        Salary compounds by the annual percentage from the first raise month (default: 9% every January from 2027). Enter your salary before that first raise as the base; do not replace it with an already-raised salary unless you also move the first raise date forward. Rent uses the same base-and-first-increase approach: EGP 12,000 already includes November 2026; the next increase is November 2027, then every November. The 10% increases in November 2027 and November 2028 are confirmed by Michael; later increases are planning assumptions. Rent is reserved ahead for the month reached by the pay cycle's end. Days 29–31 move to the last day of shorter months.
-      </div>
-
+      <div class="note-box">These are future planning choices, not duplicate actual transactions. Salary and the most recent recorded rent are read from the tracker. The tithe target, emergency saving, buffer and future raise assumptions remain planning choices, since past spending cannot establish future obligations.</div>
       <div class="dialog-actions">
         <button id="resetBtn" type="button" class="button danger">Reset local data</button>
         <button value="cancel" class="button secondary">Cancel</button>
@@ -270,7 +212,7 @@
   </footer>
 
   <script src="app.js"></script>
-  <script src="expenses.js"></script>
+  
   <script src="live-tracker.js"></script>
 </body>
 </html>
