@@ -42,6 +42,8 @@ function loadState() {
   }
 }
 let state = loadState();
+let tracker = null;
+let trackerMatches = new Map();
 
 function saveState() {
   state.lastUpdated = new Date().toISOString();
@@ -71,7 +73,7 @@ function buildPayments() {
 // The verified physical-cheque schedule is authoritative; old imported sheets must never override it.
 let PAYMENTS = buildPayments();
 
-function isPaid(p) { return Boolean(state.paid[p.id]); }
+function isPaid(p) { return Boolean(state.paid[p.id] || trackerMatches.has(p.id)); }
 function activePayments() { return PAYMENTS.filter(p => !isPaid(p)); }
 
 function nextBundle() {
@@ -104,13 +106,34 @@ function annualIncreaseCount(date, firstIncrease) {
   const months = (date.getFullYear() - year) * 12 + date.getMonth() + 1 - month;
   return months < 0 ? 0 : Math.floor(months / 12) + 1;
 }
+function dateOf(s) {
+  const t=String(s||'').trim();
+  let m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ].*)?$/);
+  if(m){const d=localDate(+m[1],+m[2],+m[3]);return d.getFullYear()===+m[1]&&d.getMonth()+1===+m[2]&&d.getDate()===+m[3]?d:null;}
+  m=t.match(/^(\d{1,2})\/([0-9]{1,2})\/(\d{4})(?:\s.*)?$/);
+  // The tracker uses US-format numeric dates when it does not emit ISO.
+  if(m){const d=localDate(+m[3],+m[1],+m[2]);return d.getFullYear()===+m[3]&&d.getMonth()+1===+m[1]&&d.getDate()===+m[2]?d:null;}
+  const v=new Date(t); return Number.isFinite(+v)?localDate(v.getFullYear(),v.getMonth()+1,v.getDate()):null;
+}
+function recordedSalary() {
+  return tracker && tracker.salary!==null && /posted|received|confirmed/i.test(tracker.salaryStatus) && !/pending|expected|not confirmed|unconfirmed/i.test(tracker.salaryStatus) ? tracker.salary : null;
+}
+function recordedRent() {
+  if(!tracker)return null;
+  return tracker.recent.filter(t=>t.direction.toLowerCase()==='out' && t.currency.toUpperCase()==='EGP' && /^rent$/i.test(t.category) && t.amount>0 && !/pending|check|review|fail|revers|duplicate|cancel/i.test(t.status) && dateOf(t.date)).sort((a,b)=>dateOf(b.date)-dateOf(a.date))[0] || null;
+}
+function growFrom(date, anchor, first, pct, base) {
+  if(base===null || !anchor)return null;
+  const n=Math.max(0,annualIncreaseCount(date,first)-annualIncreaseCount(anchor,first));
+  return base*Math.pow(1+Number(pct)/100,n);
+}
 function salaryFor(date) {
-  const s = state.settings;
-  return Number(s.salary) * Math.pow(1 + Number(s.raisePct) / 100, annualIncreaseCount(date, s.raiseDate));
+  const s=state.settings;
+  return growFrom(date, dateOf(tracker?.start), s.raiseDate,s.raisePct,recordedSalary());
 }
 function rentFor(date) {
-  const s = state.settings;
-  return Number(s.rent) * Math.pow(1 + Number(s.rentRaisePct) / 100, annualIncreaseCount(date, s.rentRaiseDate));
+  const s=state.settings, r=recordedRent();
+  return r?growFrom(date,dateOf(r.date),s.rentRaiseDate,s.rentRaisePct,r.amount):null;
 }
 // Reserve the rent applicable at the end of the pay cycle: the October 27
 // salary therefore reserves the higher rent for November before it is due.
@@ -127,10 +150,13 @@ function paydayInMonth(year, month) {
   return new Date(year, month, Math.min(day, new Date(year, month + 1, 0).getDate()));
 }
 function currentPayday(date = new Date()) {
+  const actual=dateOf(tracker?.start); if(actual)return actual;
   const candidate = paydayInMonth(date.getFullYear(), date.getMonth());
   return date >= candidate ? candidate : paydayInMonth(date.getFullYear(), date.getMonth() - 1);
 }
 function nextPayday(start) {
+  const actual=dateOf(tracker?.start), next=dateOf(tracker?.nextStart);
+  if(actual && next && +start===+actual && next>actual)return next;
   return paydayInMonth(start.getFullYear(), start.getMonth() + 1);
 }
 function cycleEnd(start) {
@@ -173,64 +199,38 @@ function updateHero() {
   const days = daysBetween(startOfToday(), bundle.date);
   document.getElementById('daysRemaining').textContent = days >= 0 ? String(days) : `${Math.abs(days)} overdue`;
 
-  const balanceInput = document.getElementById('chequeBalance');
-  balanceInput.value = state.chequeBalance || '';
-  const status = document.getElementById('fundingStatus');
-  const message = document.getElementById('fundingMessage');
-  const bal = Number(state.chequeBalance || 0);
-  const gap = protectedAmount - bal;
-
-  if (!state.lastUpdated && bal === 0) {
-    status.className = 'status-pill neutral';
-    status.textContent = 'Enter your balance';
-    message.textContent = 'Use CIB’s “Available to Use” figure, not a remembered balance.';
-  } else if (gap <= 0) {
-    status.className = 'status-pill good';
-    status.textContent = 'FUNDED';
-    message.textContent = `${money(Math.abs(gap))} above the protected floor. Leave the protected amount untouched until the payment clears.`;
-  } else {
-    status.className = 'status-pill bad';
-    status.textContent = 'SHORTFALL';
-    message.textContent = `Add ${money(gap)} to reach the protected floor for the next payment bundle.`;
-  }
-
-  banner.className = 'banner hidden';
-  if (days < 0) {
-    banner.className = 'banner danger';
-    banner.textContent = `Payment appears overdue and is not marked paid. Check CIB immediately and confirm whether the cheque/payment cleared.`;
-  } else if (days <= 10 && gap > 0) {
-    banner.className = 'banner danger';
-    banner.textContent = `${days} day${days===1?'':'s'} left and the cheque account is short by ${money(gap)}. Fix this now.`;
-  } else if (days <= 10) {
-    banner.className = 'banner warning';
-    banner.textContent = `${days} day${days===1?'':'s'} until the next payment. The account is funded; do not spend below ${money(protectedAmount)} until it clears.`;
-  }
+  const row=tracker?.accountRows.find(r=>/^(cib queen valley|cib salary)$/i.test(r.name));
+  const bal=row?.balance??null;
+  const gap=bal===null?null:protectedAmount-bal;
+  const status=document.getElementById('fundingStatus'),message=document.getElementById('fundingMessage');
+  document.getElementById('chequeBalance').textContent=bal===null?'Unknown':money(bal);
+  document.getElementById('chequeBalanceSource').textContent=row?.asOf ? 'Recorded '+row.asOf+' • '+(row.source||'Tracker') : 'No dated balance available.';
+  status.className='status-pill neutral';
+  status.textContent=gap===null?'Connect / verify balance':gap>0?'Recorded shortfall':'Recorded coverage';
+  message.textContent=gap===null?'No funding claim without a recorded balance.':gap>0?money(gap)+' below the protected floor at the last observation.':money(-gap)+' above the protected floor at the last observation. Keep it protected until the cheque clears.';
+  banner.className='banner hidden';
+  if(days<0){banner.className='banner danger';banner.textContent='Payment appears overdue. No matched clearance recorded; check CIB.';}
+  else if(days<=10){banner.className='banner warning';banner.textContent=days+' day(s) until the next payment. '+(gap===null?'Verify the available balance.':gap>0?'Recorded shortfall: '+money(gap)+'. Verify the available balance.':'Last recorded balance covers the floor; verify availability before clearance.');}
 }
 
+function displayAmount(n){return n===null?'Unknown':money(n);}
 function updateMetrics() {
-  const now = currentPayday();
-  document.getElementById('payCycle').textContent = `${dateFmt.format(now)} – ${dateFmt.format(cycleEnd(now))}`;
-  document.getElementById('nextPayday').textContent = `Next payday: ${dateFmt.format(nextPayday(now))}. Budget amounts cover this whole pay cycle, not a live spending balance.`;
-  const salary = salaryFor(now);
-  const contribution = recommendedContribution(now);
-  const tithe = titheForSalary(salary);
-  const life = salary - rentForCycle(now) - contribution - Number(state.settings.emergency) - tithe;
-  document.getElementById('monthlyTithe').textContent = money(tithe);
-  document.getElementById('titheNote').textContent = 'Your manually entered monthly amount. Change it in Settings.';
-  document.getElementById('monthlySave').textContent = money(contribution);
-  document.getElementById('monthlySaveNote').textContent = contribution ? 'Reserve this from the salary received on ' + dateFmt.format(now) + '.' : 'No planned contribution for this month.';
-  document.getElementById('lifeMoney').textContent = money(life);
-  document.getElementById('salaryUsed').textContent = money(salary);
-  document.getElementById('monthlyRent').textContent = money(rentForCycle(now));
-  const raiseDateLabel = state.settings.raiseDate ? new Date(`${state.settings.raiseDate}-01T12:00:00`) : null;
-  document.getElementById('salaryNote').textContent = now < raiseDateLabel
-    ? `${state.settings.raisePct}% annual raises assumed from ${monthFmt.format(raiseDateLabel)}.`
-    : `Includes ${annualIncreaseCount(now, state.settings.raiseDate)} annual ${state.settings.raisePct}% raise(s).`;
+  const now=currentPayday(), salary=recordedSalary(), contribution=recommendedContribution(now), rent=rentForCycle(now);
+  const life=salary===null||rent===null?null:salary-rent-contribution-Number(state.settings.emergency||0)-titheForSalary();
+  document.getElementById('payCycle').textContent=tracker?tracker.start+' → '+(tracker.nextStart||'next salary notice'):'Connect Google to see actual pay cycle';
+  document.getElementById('nextPayday').textContent=tracker?'Salary status: '+tracker.salaryStatus:'Future forecast dates are provisional.';
+  document.getElementById('monthlySave').textContent=money(contribution);
+  document.getElementById('monthlySaveNote').textContent='Savings target, not spending or a transfer instruction.';
+  document.getElementById('lifeMoney').textContent=displayAmount(life);
+  document.getElementById('salaryUsed').textContent=displayAmount(salary);
+  document.getElementById('salaryNote').textContent=tracker?.salaryStatus||'No verified salary loaded';
+  const r=recordedRent();
+  document.getElementById('forecastSource').textContent='Salary: '+displayAmount(salary)+'; latest recorded rent: '+(r?money(r.amount)+' ('+r.date+')':'unknown')+'. Tithe target and other reserves are future assumptions. No live data is saved to the device.';
 }
 
 function monthIterator(start, count) {
   const out = [];
-  let d = paydayInMonth(start.getFullYear(), start.getMonth());
+  let d = start;
   for (let i=0; i<count; i++) {
     out.push(new Date(d));
     d = nextPayday(d);
@@ -247,19 +247,19 @@ function renderMonthlyTable() {
     const apt = recommendedContribution(d);
     const emergency = Number(state.settings.emergency || 0);
     const tithe = titheForSalary(salary);
-    const life = salary - rent - apt - emergency - tithe;
+    const life = salary===null||rent===null?null:salary - rent - apt - emergency - tithe;
     const dues = paymentDueInCycle(d);
     const dueText = dues.length ? dues.map(p => `${p.kind} ${money(p.amount)}`).join(' + ') : '—';
     const tr = document.createElement('tr');
-    const cls = life < 0 ? 'life-bad' : life < Number(state.settings.lifeTarget) ? 'life-tight' : 'life-good';
+    const cls = life===null?'':life < 0 ? 'life-bad' : life < Number(state.settings.lifeTarget) ? 'life-tight' : 'life-good';
     tr.innerHTML = `
       <td><strong>${dateFmt.format(d)}</strong><br><small>through ${dateFmt.format(cycleEnd(d))}</small></td>
-      <td>${money(salary)}</td>
-      <td>${money(rent)}</td>
+      <td>${displayAmount(salary)}</td>
+      <td>${displayAmount(rent)}</td>
       <td>${money(apt)}</td>
       <td>${money(emergency)}</td>
       <td>${money(tithe)}</td>
-      <td class="${cls}">${money(life)}</td>
+      <td class="${cls}">${displayAmount(life)}</td>
       <td>${dueText}</td>`;
     tbody.appendChild(tr);
   }
@@ -270,20 +270,21 @@ function renderPayments() {
   list.innerHTML = '';
   const today = startOfToday();
   for (const p of PAYMENTS) {
-    const paid = isPaid(p);
+    const paid = isPaid(p), matched=trackerMatches.has(p.id);
+    const possible=!paid&&tracker?.recent.some(t=>isPossibleCheque(p,t));
     const row = document.createElement('div');
     row.className = `payment-row ${paid ? 'paid' : ''} ${!paid && p.date < today ? 'overdue' : ''}`;
     row.innerHTML = `
       <div><strong>${dateFmt.format(p.date)}</strong></div>
-      <div><div class="payment-kind">${p.kind}</div><div class="subtle">${p.kind === 'Quarterly installment' ? `Signed cheque · installment ${p.order} of 40` : 'Signed cheque · verify actual clearance'}</div></div>
+      <div><div class="payment-kind">${p.kind}</div><div class="subtle">${p.kind === 'Quarterly installment' ? `Signed cheque · installment ${p.order} of 40` : 'Signed cheque · verify actual clearance'}${possible?' · Possible matching debit: verify':''}</div></div>
       <div class="payment-amount">${money(p.amount)}</div>
-      <button class="button ${paid ? 'secondary' : 'primary'}" data-payment-id="${p.id}">${paid ? 'Undo paid' : 'Mark paid'}</button>`;
+      ${matched?'<span class="status-pill good">Matched cheque debit</span>':`<button class="button ${paid?'secondary':'primary'}" data-payment-id="${p.id}">${paid?'Undo confirmed':'Confirm cleared'}</button>`}`;
     list.appendChild(row);
   }
   list.querySelectorAll('[data-payment-id]').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.dataset.paymentId;
-      if (state.paid[id]) delete state.paid[id]; else state.paid[id] = new Date().toISOString();
+      if (state.paid[id]) delete state.paid[id]; else { if(!confirm('Confirm this exact payment has cleared your bank account?'))return; state.paid[id] = new Date().toISOString(); }
       saveState();
       renderAll();
     });
@@ -292,10 +293,8 @@ function renderPayments() {
 
 function fillSettingsForm() {
   const s = state.settings;
-  document.getElementById('salaryInput').value = s.salary;
   document.getElementById('raiseDateInput').value = s.raiseDate;
   document.getElementById('raisePctInput').value = s.raisePct;
-  document.getElementById('rentInput').value = s.rent;
   document.getElementById('rentRaiseDateInput').value = s.rentRaiseDate;
   document.getElementById('rentRaisePctInput').value = s.rentRaisePct;
   document.getElementById('titheAmountInput').value = s.titheAmount;
@@ -307,10 +306,9 @@ function fillSettingsForm() {
 
 function saveSettingsFromForm() {
   state.settings = {
-    salary: Number(document.getElementById('salaryInput').value || 0),
+    ...state.settings,
     raiseDate: document.getElementById('raiseDateInput').value || '2027-01',
     raisePct: Number(document.getElementById('raisePctInput').value || 0),
-    rent: Number(document.getElementById('rentInput').value || 0),
     rentRaiseDate: document.getElementById('rentRaiseDateInput').value || '2027-11',
     rentRaisePct: Math.max(0, Number(document.getElementById('rentRaisePctInput').value) || 0),
     titheAmount: Math.max(0, Number(document.getElementById('titheAmountInput').value) || 0),
@@ -400,6 +398,18 @@ async function importData(file) {
   }
 }
 
+function isPossibleCheque(p,t) {
+  const day=dateOf(t.date);
+  return /^(cib queen valley|cib salary)$/i.test(t.account) && /^out$/i.test(t.direction) && /^egp$/i.test(t.currency) && !/transfer|repayment|reversal|failed|cancel|declined/i.test([t.type,t.status].join(' ')) && day && daysBetween(p.date,day)>=0 && daysBetween(p.date,day)<=14 && Math.round(t.amount*100)===Math.round(p.amount*100);
+}
+function matchClearedPayments(payments, txs) {
+  const eligible=txs.filter(t=>/^(cib queen valley|cib salary)$/i.test(t.account) && /^out$/i.test(t.direction) && /^egp$/i.test(t.currency) && /cheque|\bcheck (?:cleared|debit|payment)\b|شيك/i.test([t.type,t.merchant,t.category].join(' ')) && /^(confirmed|ok|posted|matched|reconciled|completed|recorded|auto)$/i.test(t.status));
+  const matches=new Map();
+  const candidates=isPossibleCheque;
+  for(const p of payments){const rows=eligible.filter(t=>candidates(p,t));if(rows.length===1 && payments.filter(q=>candidates(q,rows[0])).length===1)matches.set(p.id,rows[0]);}
+  return matches;
+}
+window.addEventListener('tracker-data',e=>{tracker=e.detail||null;trackerMatches=tracker?matchClearedPayments(PAYMENTS,tracker.recent):new Map();renderAll();});
 function renderAll() {
   PAYMENTS = buildPayments();
   document.getElementById('scheduleSource').textContent = 'Verified physical-cheque schedule: 40 quarterly installments on the 1st, garage on October 5, maintenance provisionally April 4, 2030 (confirm the physical cheque date).';
@@ -418,11 +428,6 @@ document.getElementById('resetBtn').addEventListener('click', () => {
     state = clone(DEFAULT_STATE); saveState(); fillSettingsForm(); renderAll(); settingsDialog.close();
   }
 });
-document.getElementById('markFundedBtn').addEventListener('click', () => {
-  state.chequeBalance = Number(document.getElementById('chequeBalance').value || 0);
-  saveState(); renderAll();
-});
-document.getElementById('chequeBalance').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('markFundedBtn').click(); });
 document.getElementById('exportCalendarBtn').addEventListener('click', exportCalendar);
 document.getElementById('exportDataBtn').addEventListener('click', exportData);
 document.getElementById('importDataInput').addEventListener('change', e => { if (e.target.files?.[0]) importData(e.target.files[0]); e.target.value=''; });
