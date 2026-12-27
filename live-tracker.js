@@ -5,6 +5,8 @@
 (() => {
 const SCOPE='https://www.googleapis.com/auth/spreadsheets.readonly';
 const KEY='queenValleyPlanner.liveSettings.v1';
+// Public application identifier, not a credential/secret. No spreadsheet ID is shipped.
+const DEFAULT_CLIENT_ID='44303339651-95ao48vpha56vb0qerd5c79o02stssl5.apps.googleusercontent.com';
 const RANGES=["'Pay cycle'!A1:B35","Summary!A17:B39","Balances!A1:D15","'Card statements'!A1:H100","'Balance review'!A3:J50","Transactions!A1:L101","Transactions!Q1:S101"];
 const val=(s)=>String(s??'').trim();
 const normalized=s=>val(s).toLowerCase();
@@ -37,7 +39,7 @@ const panel=$('liveTracker');if(!panel)return;
 const status=$('liveStatus'),dataBox=$('liveData'),connect=$('liveConnect'),refresh=$('liveRefresh'),disconnect=$('liveDisconnect'),settings=$('liveConfig');
 let config={},token='',expiration=0,latest=null,busy=false,tokenClient=null;
 try{config=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
-$('liveClientId').value=config.clientId||'';
+$('liveClientId').value=config.clientId||DEFAULT_CLIENT_ID;
 $('liveSheetId').value=config.sheetId||'';
 const money=n=>n===null?'Unknown':'EGP '+new Intl.NumberFormat('en-EG',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
 const time=s=>s?new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',dateStyle:'medium',timeStyle:'short'}).format(new Date(s))+' Cairo time':'Unknown';
@@ -66,7 +68,7 @@ function renderTransactions(){if(!latest)return;const q=normalized($('liveSearch
   rows('liveTransactions',rs.slice(0,100).map(x=>makeRow(x.merchant||x.type,x.date+' • '+[x.account||x.bank,x.category,x.status,x.fee?('Fee '+money(x.fee)):''].filter(Boolean).join(' • '),(x.direction==='Out'?'-':x.direction==='In'?'+':'')+x.currency+' '+new Intl.NumberFormat('en-EG',{minimumFractionDigits:2,maximumFractionDigits:2}).format(x.amount))));
   if(!rs.length)$('liveTransactions').append(makeRow('No matching transactions','',''));
 }
-function clearLive(){token='';expiration=0;latest=null;dataBox.hidden=true;['liveCategories','liveCash','liveCredit','liveStatements','liveGaps','liveTransactions'].forEach(id=>$(id).replaceChildren());buttons();}
+function clearLive(){token='';expiration=0;latest=null;dataBox.hidden=true;['liveCycleStart','liveSpend','livePending','liveCalendarSpend','liveSalary','liveFlags','liveReviewCount','liveTimestamp'].forEach(id=>$(id).textContent='');$('liveSearch').value='';['liveCategories','liveCash','liveCredit','liveStatements','liveGaps','liveTransactions'].forEach(id=>$(id).replaceChildren());buttons();}
 async function fetchLive(){if(busy||!token)return;if(Date.now()>=expiration){token='';buttons();setStatus('Google session expired. Reconnect to refresh. Any visible figures are from the last fetch.');return;}
   busy=true;buttons();setStatus('Refreshing private tracker…');
   try{
@@ -92,7 +94,7 @@ connect.addEventListener('click',()=>{
   }catch(e){setStatus(e.message);}
 });
 refresh.addEventListener('click',fetchLive);
-disconnect.addEventListener('click',()=>{const old=token;clearLive();if(old&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(old,()=>{});setStatus('Disconnected. No live financial data is retained.');});
+disconnect.addEventListener('click',()=>{const old=token;clearLive();if(old&&window.google?.accounts?.oauth2)google.accounts.oauth2.revoke(old,()=>{});setStatus('Disconnected locally. You can also revoke app access in your Google Account permissions.');});
 $('liveSearch').addEventListener('input',renderTransactions);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&token)fetchLive();});
 window.addEventListener('pageshow',()=>{if(token)fetchLive();});
