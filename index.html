@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Queen Valley" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
   <title>Queen Valley Planner</title>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -104,6 +104,16 @@
           <div><div class="card-label">Rows awaiting review</div><div id="liveReviewCount" class="money-lg">—</div></div>
         </div>
         <p class="subtle" id="liveTimestamp"></p>
+        <div class="divider"></div>
+        <h3>Cash flow & upcoming obligations</h3>
+        <div class="grid three-grid">
+          <div><div class="card-label">Expected everyday cash</div><div id="liveExpectedCash" class="money-lg">—</div><div id="liveExpectedCashNote" class="subtle"></div></div>
+          <div><div class="card-label">Recorded cash outflow</div><div id="liveCashOutflow" class="money-lg">—</div><div class="subtle">This pay cycle; excludes transfers between cash accounts.</div></div>
+          <div><div class="card-label">Cash after listed reserves</div><div id="liveAfterReserves" class="money-lg">—</div><div class="subtle">Provisional, before unbilled card debt and other bills. Not a safe-to-spend amount.</div></div>
+        </div>
+        <details open><summary>Spending versus cash outflow</summary><ul class="expense-rows" id="liveCashFlow"></ul><p class="subtle">A card purchase counts once as spending. Repaying the card changes cash and debt, not spending.</p></details>
+        <details open><summary>Upcoming everyday obligations</summary><ul class="expense-rows" id="liveReserves"></ul><p class="subtle">Queen Valley is funded separately. Confirm prepaid rent and any other commitments; no unknown card debt is assumed to be zero.</p></details>
+        <details><summary>Card debt &amp; used credit</summary><ul class="expense-rows" id="liveLiability"></ul><p class="subtle">Available credit is not cash. A paid statement does not mean the entire card balance is zero.</p></details>
         <details open><summary>Cash accounts · recorded balances</summary><ul class="expense-rows" id="liveCash"></ul><p class="subtle">The Queen Valley account is shown once, in the cheque funding card. All balances are latest tracker observations, not a direct view into the bank.</p></details>
         <details open><summary>Current pay-cycle spending by category</summary><ul class="expense-rows" id="liveCategories"></ul></details>
         <details><summary>Credit cards · available credit (not cash)</summary><ul class="expense-rows" id="liveCredit"></ul></details>
@@ -208,12 +218,12 @@
   </dialog>
 
   <footer>
-    <p>Version 12 · Private by design: this app stores plan data in this browser only. It does not connect to CIB and never asks for bank credentials.</p>
+    <p>Version 13 · Private by design: this app stores plan data in this browser only. It does not connect to CIB and never asks for bank credentials.</p>
   </footer>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
   
-  <script src="live-tracker.js?v=12"></script>
+  <script src="live-tracker.js?v=13"></script>
 </body>
 </html>
 

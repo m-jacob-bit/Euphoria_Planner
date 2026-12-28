@@ -1,5 +1,5 @@
-const CACHE = 'queen-valley-v12-consistent-assets';
-const ASSETS = ['./','./index.html','./styles.css?v=12','./app.js?v=12','./live-tracker.js?v=12','./privacy.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
+const CACHE = 'queen-valley-v13-cash-flow';
+const ASSETS = ['./','./index.html','./styles.css?v=13','./app.js?v=13','./live-tracker.js?v=13','./privacy.html','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png'];
 const ASSET_URLS = new Set(ASSETS.map(asset => new URL(asset,self.registration.scope).href));
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
